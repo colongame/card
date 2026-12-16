@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1〜13 カードバトル</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body {
+      background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .top-nav {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .nav-link {
+      background: #334155;
+      color: #38bdf8;
+      text-decoration: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: bold;
+      border: 1px solid #475569;
+    }
+    .container { width: 100%; max-width: 680px; }
+
+    /* ロビー画面 */
+    .lobby {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 28px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+    h1 { font-size: 1.8rem; margin-bottom: 8px; color: #38bdf8; }
+    .rules {
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 14px;
+      margin: 16px 0 24px;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      text-align: left;
+      color: #cbd5e1;
+    }
+    .rules strong { color: #fbbf24; }
+    input {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 1rem;
+    }
+    .btn-group { display: flex; flex-direction: column; gap: 12px; }
+    button {
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-bot { background: #10b981; color: #fff; }
+    .btn-pvp { background: #3b82f6; color: #fff; }
+    .pvp-box { display: flex; gap: 8px; }
+    .pvp-box input { margin-bottom: 0; flex: 1; }
+    .pvp-box button { width: 140px; }
+
+    /* ゲーム画面 */
+    .game-board { display: none; flex-direction: column; gap: 16px; }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #1e293b;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+    }
+    .badge {
+      background: #334155;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+    }
+    .highlight-reserve { color: #fbbf24; font-weight: bold; }
+
+    /* バトルフィールド */
+    .arena {
+      background: rgba(15, 23, 42, 0.8);
+      border: 2px solid #334155;
+      border-radius: 16px;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      min-height: 240px;
+      justify-content: center;
+    }
+    .cards-clash {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+    .slot {
+      width: 90px;
+      height: 126px;
+      border-radius: 12px;
+      border: 2px dashed #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      font-weight: bold;
+      background: #1e293b;
+      transition: all 0.3s;
+    }
+    .slot.facedown {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      border: 2px solid #93c5fd;
+      color: #fff;
+    }
+    .slot.revealed {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 3px solid #fbbf24;
+      transform: scale(1.05);
+    }
+    .slot.special-1 { color: #ef4444; }
+    .slot.special-13 { color: #7c3aed; }
+    .vs-text { font-size: 1.4rem; font-weight: 900; color: #94a3b8; }
+    .banner {
+      font-size: 1.2rem;
+      font-weight: bold;
+      min-height: 28px;
+      text-align: center;
+    }
+    .win-text { color: #4ade80; }
+    .lose-text { color: #f87171; }
+    .draw-text { color: #fbbf24; }
+
+    /* 手札エリア */
+    .hand-area {
+      background: #1e293b;
+      padding: 16px;
+      border-radius: 14px;
+      border: 1px solid #334155;
+    }
+    .hand-title {
+      font-size: 0.9rem;
+      color: #94a3b8;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .hand-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    .card-btn {
+      width: 54px;
+      height: 76px;
+      border-radius: 8px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 1.3rem;
+      font-weight: 800;
+      border: 2px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .card-btn:hover:not(:disabled) {
+      transform: translateY(-6px);
+      box-shadow: 0 6px 14px rgba(56, 189, 248, 0.4);
+      border-color: #38bdf8;
+    }
+    .card-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .card-btn[data-val="1"] { color: #dc2626; border-color: #fca5a5; }
+    .card-btn[data-val="13"] { color: #7c3aed; border-color: #c4b5fd; }
+
+    .gameover-box {
+      display: none;
+      text-align: center;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-nav">
+    <span style="font-size:0.85rem; color:#94a3b8;">1-13 CARD BATTLE</span>
+    <a href="/memory.html" class="nav-link">🃏 二画面・神経衰弱へ移動 →</a>
+  </div>
+
+  <div class="container">
+    <!-- ロビー -->
+    <div id="lobby" class="lobby">
+      <h1>1〜13 カードバトル</h1>
+      <div class="rules">
+        ・お互い <strong>1〜13</strong> の手札でスタート。<br>
+        ・1枚ずつ出し、数字が大きい方が勝ち（<strong>1だけは13に勝てる</strong>）。<br>
+        ・勝つと<strong>2枚とも自分の保留</strong>へ。引き分けなら1枚ずつ自分の保留へ。<br>
+        ・手札が尽きたら<strong>保留をシャッフルして次の周</strong>へ！<br>
+        ・先にカードが0枚になった方の負け。
+      </div>
+      <input type="text" id="playerName" placeholder="あなたの名前（省略可）" maxlength="12" />
+      <div class="btn-group">
+        <button class="btn-bot" onclick="startGame('bot')">🤖 練習ボットと対戦する</button>
+        <div class="pvp-box">
+          <input type="text" id="roomId" placeholder="合言葉（例: 1234）" maxlength="20" />
+          <button class="btn-pvp" onclick="startGame('pvp')">2人対戦へ</button>
+        </div>
+      </div>
+      <p id="lobbyMsg" style="color:#f87171; margin-top:12px; font-size:0.9rem;"></p>
+    </div>
+
+    <!-- ゲーム画面 -->
+    <div id="gameBoard" class="game-board">
+      <!-- 相手ステータス -->
+      <div class="status-bar">
+        <div>
+          <strong id="oppName">相手</strong>
+          <span class="badge" id="oppCycle">1周目</span>
+        </div>
+        <div>
+          手札: <strong id="oppHandCount">13</strong>枚 /
+          保留: <span class="highlight-reserve" id="oppReserveCount">0</span>枚
+        </div>
+      </div>
+
+      <!-- バトル場 -->
+      <div class="arena">
+        <div style="font-size:0.85rem; color:#94a3b8;" id="turnIndicator">ターン 1</div>
+        <div class="cards-clash">
+          <div style="text-align:center;">
+            <div id="oppSlot" class="slot">?</div>
+            <div style="font-size:0.8rem; margin-top:6px; color:#94a3b8;">相手</div>
+          </div>
+          <div class="vs-text">VS</div>
+          <div style="text-align:center;">
+            <div id="mySlot" class="slot">?</div>
+            <div style="font-size:0.8rem; margin-top:6px; color:#94a3b8;">あなた</div>
+          </div>
+        </div>
+        <div id="banner" class="banner">手札からカードを選んでください</div>
+        <div id="gameoverBox" class="gameover-box">
+          <button class="btn-bot" onclick="requestRematch()">もう一度対戦する</button>
+          <button style="background:#475569; color:#fff; margin-left:8px;" onclick="location.reload()">ロビーへ戻る</button>
+        </div>
+      </div>
+
+      <!-- 自分ステータス＆手札 -->
+      <div class="hand-area">
+        <div class="hand-title">
+          <span><strong id="myName">あなた</strong> (<span id="myCycle">1周目</span>)</span>
+          <span>手札: <strong id="myHandCount">13</strong>枚 / 保留: <span class="highlight-reserve" id="myReserveCount">0</span>枚</span>
+        </div>
+        <div id="handGrid" class="hand-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+
+    function startGame(mode) {
+      const playerName = document.getElementById('playerName').value.trim();
+      const roomId = document.getElementById('roomId').value.trim();
+      if (mode === 'pvp' && !roomId) {
+        document.getElementById('lobbyMsg').textContent = '合言葉を入力してください。';
+        return;
+      }
+      socket.emit('joinGame', { mode, roomId, playerName });
+    }
+
+    function playCard(val) {
+      socket.emit('playCard', val);
+    }
+
+    function requestRematch() {
+      socket.emit('rematch');
+    }
+
+    socket.on('errorMsg', (msg) => {
+      document.getElementById('lobbyMsg').textContent = msg;
+    });
+
+    socket.on('opponentLeft', (msg) => {
+      alert(msg);
+      location.reload();
+    });
+
+    socket.on('gameState', (state) => {
+      document.getElementById('lobby').style.display = 'none';
+      document.getElementById('gameBoard').style.display = 'flex';
+
+      if (state.status === 'waiting') {
+        document.getElementById('banner').textContent = `合言葉「${state.roomId}」で対戦相手を待っています...`;
+        document.getElementById('oppName').textContent = '待機中...';
+        renderHand(state.myHand, true);
+        return;
+      }
+
+      const { me, opp, resolving, lastResult, winner, turn } = state;
+
+      document.getElementById('turnIndicator').textContent = `ターン ${turn}`;
+      document.getElementById('oppName').textContent = opp.name;
+      document.getElementById('oppCycle').textContent = `${opp.cycle}周目`;
+      document.getElementById('oppHandCount').textContent = opp.handCount;
+      document.getElementById('oppReserveCount').textContent = opp.reserveCount;
+
+      document.getElementById('myName').textContent = me.name;
+      document.getElementById('myCycle').textContent = `${me.cycle}周目`;
+      document.getElementById('myHandCount').textContent = me.hand.length;
+      document.getElementById('myReserveCount').textContent = me.reserveCount;
+
+      const mySlot = document.getElementById('mySlot');
+      const oppSlot = document.getElementById('oppSlot');
+      const banner = document.getElementById('banner');
+      const gameoverBox = document.getElementById('gameoverBox');
+
+      mySlot.className = 'slot';
+      if (me.selectedCard !== null) {
+        mySlot.textContent = me.selectedCard;
+        mySlot.classList.add('revealed');
+        if (me.selectedCard === 1) mySlot.classList.add('special-1');
+        if (me.selectedCard === 13) mySlot.classList.add('special-13');
+      } else {
+        mySlot.textContent = '?';
+      }
+
+      oppSlot.className = 'slot';
+      if (opp.revealedCard !== null) {
+        oppSlot.textContent = opp.revealedCard;
+        oppSlot.classList.add('revealed');
+        if (opp.revealedCard === 1) oppSlot.classList.add('special-1');
+        if (opp.revealedCard === 13) oppSlot.classList.add('special-13');
+      } else if (opp.hasSelected) {
+        oppSlot.textContent = '済';
+        oppSlot.classList.add('facedown');
+      } else {
+        oppSlot.textContent = '?';
+      }
+
+      banner.className = 'banner';
+      gameoverBox.style.display = 'none';
+
+      if (winner !== null) {
+        gameoverBox.style.display = 'block';
+        if (winner === 'me') {
+          banner.textContent = '🎉 あなたの勝利！相手のカードをすべて奪いました！';
+          banner.classList.add('win-text');
+        } else if (winner === 'opp') {
+          banner.textContent = '💀 あなたの敗北... カードがなくなりました';
+          banner.classList.add('lose-text');
+        } else {
+          banner.textContent = '引き分け！';
+          banner.classList.add('draw-text');
+        }
+      } else if (resolving && lastResult) {
+        if (lastResult.outcome === 'WIN') {
+          banner.textContent = lastResult.isGiantKilling
+            ? '🔥 ジャイアントキリング！ 1が13を撃破！ (2枚獲得)'
+            : '✨ 勝ち！ 2枚を保留に獲得！';
+          banner.classList.add('win-text');
+        } else if (lastResult.outcome === 'LOSE') {
+          banner.textContent = lastResult.isGiantKilling
+            ? '😱 13が1に討ち取られた！'
+            : '💦 負け... カードを奪われた';
+          banner.classList.add('lose-text');
+        } else {
+          banner.textContent = '🤝 引き分け！ お互い自分の保留へ';
+          banner.classList.add('draw-text');
+        }
+      } else if (me.hasSelected) {
+        banner.textContent = '相手の選択を待っています...';
+      } else {
+        banner.textContent = '手札から出すカードを選んでください';
+      }
+
+      renderHand(me.hand, me.hasSelected || resolving || winner !== null);
+    });
+
+    function renderHand(hand, disabled) {
+      const grid = document.getElementById('handGrid');
+      grid.innerHTML = '';
+      hand.forEach(val => {
+        const btn = document.createElement('button');
+        btn.className = 'card-btn';
+        btn.dataset.val = val;
+        btn.textContent = val;
+        btn.disabled = disabled;
+        btn.onclick = () => playCard(val);
+        grid.appendChild(btn);
+      });
+    }
+  </script>
+</body>
+</html>
