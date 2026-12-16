@@ -7,30 +7,44 @@ function shuffle(array) {
   return arr;
 }
 
-function createMemoryBoard(pairCount) {
-  const cards = [];
+// 共通の配置（同じ配置）を作る：各プレイヤーは自分の状態を個別管理する
+function createSharedValues(pairCount) {
+  const vals = [];
   for (let val = 1; val <= pairCount; val++) {
-    cards.push({ value: val, state: 'hidden' });
-    cards.push({ value: val, state: 'hidden' });
+    vals.push(val);
+    vals.push(val);
   }
-  return shuffle(cards);
+  return shuffle(vals);
+}
+
+function createPlayerBoardFromValues(values) {
+  return values.map((value) => ({
+    value,
+    state: 'hidden' // 'hidden' | 'flipped' | 'matched'
+  }));
 }
 
 function createMemRoom(roomId, isBot, settings) {
   const pairCount = Math.min(Math.max(parseInt(settings?.pairCount) || 8, 4), 18);
   const flipDelay = Math.min(Math.max(parseInt(settings?.flipDelay) || 900, 400), 2500);
   const botLevel = settings?.botLevel || 'normal';
+  const sharedValues = createSharedValues(pairCount);
 
   return {
     id: roomId,
     isBot,
     settings: { pairCount, flipDelay, botLevel },
+    sharedValues,
     players: [],
     winner: null,
     botTimer: null
   };
 }
 
+// お互いの盤面は同じ配置：
+// - 'flipped'（引いてハズレの間など表になっている間）はお互いに数字が見える
+// - 'matched'（取れたら）は数字を隠す（value: null）
+// - 'hidden'（未めくり）も数字を隠す（value: null）
 function sanitizeMemState(room, playerIndex) {
   const me = room.players[playerIndex];
   const opp = room.players[1 - playerIndex];
@@ -38,7 +52,7 @@ function sanitizeMemState(room, playerIndex) {
   const mapBoard = (board) =>
     board.map((c) => ({
       state: c.state,
-      value: c.state === 'hidden' ? null : c.value
+      value: c.state === 'flipped' ? c.value : null
     }));
 
   if (!opp) {
@@ -115,6 +129,7 @@ module.exports = function(io) {
       const c2 = player.board[idx2];
 
       if (c1.value === c2.value) {
+        // 取れたら 'matched' にして数字を隠す
         c1.state = 'matched';
         c2.state = 'matched';
         player.flippedIndices = [];
@@ -131,6 +146,7 @@ module.exports = function(io) {
         }
         broadcastMemState(room);
       } else {
+        // ハズレの間はお互いに見えたまま硬直し、flipDelay 後に裏戻し
         player.locked = true;
         broadcastMemState(room);
 
@@ -224,7 +240,7 @@ module.exports = function(io) {
           socketId: socket.id,
           name: cleanName,
           isBot: false,
-          board: createMemoryBoard(room.settings.pairCount),
+          board: createPlayerBoardFromValues(room.sharedValues),
           flippedIndices: [],
           matchedPairs: 0,
           locked: false
@@ -233,7 +249,7 @@ module.exports = function(io) {
           socketId: null,
           name: `ボット(${room.settings.botLevel}) 🤖`,
           isBot: true,
-          board: createMemoryBoard(room.settings.pairCount),
+          board: createPlayerBoardFromValues(room.sharedValues),
           flippedIndices: [],
           matchedPairs: 0,
           locked: false,
@@ -266,7 +282,7 @@ module.exports = function(io) {
         socketId: socket.id,
         name: cleanName,
         isBot: false,
-        board: createMemoryBoard(room.settings.pairCount),
+        board: createPlayerBoardFromValues(room.sharedValues),
         flippedIndices: [],
         matchedPairs: 0,
         locked: false
@@ -290,8 +306,9 @@ module.exports = function(io) {
       if (!room || room.players.length < 2) return;
 
       room.winner = null;
+      room.sharedValues = createSharedValues(room.settings.pairCount);
       room.players.forEach(p => {
-        p.board = createMemoryBoard(room.settings.pairCount);
+        p.board = createPlayerBoardFromValues(room.sharedValues);
         p.flippedIndices = [];
         p.matchedPairs = 0;
         p.locked = false;

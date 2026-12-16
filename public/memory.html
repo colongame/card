@@ -160,6 +160,7 @@
       user-select: none;
       transition: transform 0.15s, background-color 0.2s;
     }
+    /* 未めくりカード */
     .mem-card.hidden {
       background: linear-gradient(135deg, #2563eb, #1d4ed8);
       border: 2px solid #60a5fa;
@@ -175,17 +176,20 @@
       border: 2px solid #fb7185;
       cursor: default;
     }
+    /* 引いて表になっている間（ハズレ表示中などはお互いに数字が見える） */
     .mem-card.flipped {
       background: #fef08a;
       border: 3px solid #eab308;
       color: #0f172a;
       transform: scale(1.04);
     }
+    /* 取れたカードは数字を隠す */
     .mem-card.matched {
-      background: #1e293b;
-      border: 1px dashed #475569;
-      color: #64748b;
+      background: #0f172a;
+      border: 1px dashed #334155;
+      color: transparent;
       opacity: 0.45;
+      cursor: default;
     }
 
     .gameover-actions {
@@ -206,9 +210,9 @@
   <div id="lobby" class="lobby">
     <h1>🃏 二画面・リアルタイム神経衰弱</h1>
     <div class="rules">
-      ・ターン制なしの<strong>同時リアルタイム対戦</strong>！<br>
-      ・二画面表示で<strong>お互いが裏返したカードの場所と数字が丸見え</strong>の状態で進行します。<br>
-      ・自分の盤面のカードを<strong>先にすべて取り切った方</strong>の勝利！
+      ・ターン制なしの<strong>同時リアルタイム対戦</strong>（お互い<strong>同じ配置</strong>でスタート）。<br>
+      ・カードを引いた瞬間や<strong>ハズレの間はお互いに数字が見える</strong>状態で進行します。<br>
+      ・<strong>取れたら数字は隠れる</strong>ので、自分の盤面のカードを<strong>先にすべて取り切った方</strong>の勝利！
     </div>
 
     <div class="form-group">
@@ -335,7 +339,8 @@
       board.forEach((card, idx) => {
         const div = document.createElement('div');
         div.className = `mem-card ${card.state}`;
-        if (card.state !== 'hidden') {
+        // 取れた('matched')カードは数字を隠す。引いて表('flipped')の間だけ数字を表示
+        if (card.state === 'flipped' && card.value !== null) {
           div.textContent = card.value;
         }
         if (isMine && canClick && card.state === 'hidden') {
@@ -388,7 +393,7 @@
           banner.classList.add('lose-text');
         }
       } else {
-        banner.textContent = '🔥 対戦中！自分のカードをどんどんめくろう（相手のめくり状況もリアルタイム表示中）';
+        banner.textContent = '🔥 対戦中！引いてハズレの間はお互いに数字が見えます（取れたら数字は隠れます）';
       }
     });
   </script>

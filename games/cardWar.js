@@ -56,6 +56,7 @@ function sanitizeWarState(room, playerIndex) {
       status: 'waiting',
       roomId: room.id,
       myHand: me ? [...me.hand].sort((a, b) => a - b) : [],
+      myUsed: me ? [...me.used].sort((a, b) => a - b) : [],
       myReserveCount: me ? me.reserve.length : 0,
       myCycle: me ? me.cycle : 1
     };
@@ -70,6 +71,7 @@ function sanitizeWarState(room, playerIndex) {
     me: {
       name: me.name,
       hand: [...me.hand].sort((a, b) => a - b),
+      used: [...me.used].sort((a, b) => a - b),
       reserveCount: me.reserve.length,
       selectedCard: me.selectedCard,
       hasSelected: me.selectedCard !== null,
@@ -78,6 +80,7 @@ function sanitizeWarState(room, playerIndex) {
     opp: {
       name: opp.name,
       handCount: opp.hand.length,
+      used: [...opp.used].sort((a, b) => a - b),
       reserveCount: opp.reserve.length,
       revealedCard: room.resolving || room.winner !== null ? opp.selectedCard : null,
       hasSelected: opp.selectedCard !== null,
@@ -107,6 +110,7 @@ module.exports = function(io) {
       if (p.hand.length === 0 && p.reserve.length > 0) {
         p.hand = shuffle(p.reserve);
         p.reserve = [];
+        p.used = [];
         p.cycle += 1;
       }
     });
@@ -126,6 +130,9 @@ module.exports = function(io) {
     const c1 = p1.selectedCard;
 
     room.resolving = true;
+    p0.used.push(c0);
+    p1.used.push(c1);
+
     const outcome = judgeRound(c0, c1);
 
     if (outcome === 1) p0.reserve.push(c0, c1);
@@ -191,6 +198,7 @@ module.exports = function(io) {
           isBot: false,
           hand: createInitialDeck(),
           reserve: [],
+          used: [],
           selectedCard: null,
           cycle: 1
         });
@@ -200,6 +208,7 @@ module.exports = function(io) {
           isBot: true,
           hand: createInitialDeck(),
           reserve: [],
+          used: [],
           selectedCard: null,
           cycle: 1
         });
@@ -234,6 +243,7 @@ module.exports = function(io) {
         isBot: false,
         hand: createInitialDeck(),
         reserve: [],
+        used: [],
         selectedCard: null,
         cycle: 1
       });
@@ -276,6 +286,7 @@ module.exports = function(io) {
       room.players.forEach(p => {
         p.hand = createInitialDeck();
         p.reserve = [];
+        p.used = [];
         p.selectedCard = null;
         p.cycle = 1;
       });

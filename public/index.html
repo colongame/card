@@ -86,35 +86,81 @@
     .pvp-box button { width: 140px; }
 
     /* ゲーム画面 */
-    .game-board { display: none; flex-direction: column; gap: 16px; }
-    .status-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+    .game-board { display: none; flex-direction: column; gap: 12px; }
+    .status-box {
       background: #1e293b;
       padding: 12px 16px;
       border-radius: 12px;
       border: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .status-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
     .badge {
       background: #334155;
-      padding: 4px 10px;
+      padding: 3px 10px;
       border-radius: 20px;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
     }
     .highlight-reserve { color: #fbbf24; font-weight: bold; }
+
+    /* 使用済みカード履歴バー */
+    .used-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: #0f172a;
+      padding: 6px 10px;
+      border-radius: 8px;
+      min-height: 36px;
+    }
+    .used-label {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin-right: 4px;
+    }
+    .mini-card {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 28px;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: #334155;
+      color: #e2e8f0;
+      font-size: 0.82rem;
+      font-weight: bold;
+      border: 1px solid #475569;
+    }
+    .mini-card[data-val="1"] {
+      background: rgba(220, 38, 38, 0.25);
+      border-color: #ef4444;
+      color: #fca5a5;
+    }
+    .mini-card[data-val="13"] {
+      background: rgba(124, 58, 237, 0.25);
+      border-color: #8b5cf6;
+      color: #ddd6fe;
+    }
 
     /* バトルフィールド */
     .arena {
       background: rgba(15, 23, 42, 0.8);
       border: 2px solid #334155;
       border-radius: 16px;
-      padding: 24px 16px;
+      padding: 20px 16px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 16px;
-      min-height: 240px;
+      gap: 14px;
+      min-height: 220px;
       justify-content: center;
     }
     .cards-clash {
@@ -123,8 +169,8 @@
       gap: 28px;
     }
     .slot {
-      width: 90px;
-      height: 126px;
+      width: 86px;
+      height: 120px;
       border-radius: 12px;
       border: 2px dashed #475569;
       display: flex;
@@ -150,7 +196,7 @@
     .slot.special-13 { color: #7c3aed; }
     .vs-text { font-size: 1.4rem; font-weight: 900; color: #94a3b8; }
     .banner {
-      font-size: 1.2rem;
+      font-size: 1.15rem;
       font-weight: bold;
       min-height: 28px;
       text-align: center;
@@ -162,14 +208,16 @@
     /* 手札エリア */
     .hand-area {
       background: #1e293b;
-      padding: 16px;
+      padding: 14px 16px;
       border-radius: 14px;
       border: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
     .hand-title {
       font-size: 0.9rem;
       color: #94a3b8;
-      margin-bottom: 12px;
       display: flex;
       justify-content: space-between;
     }
@@ -180,12 +228,12 @@
       justify-content: center;
     }
     .card-btn {
-      width: 54px;
-      height: 76px;
+      width: 52px;
+      height: 74px;
       border-radius: 8px;
       background: #f8fafc;
       color: #0f172a;
-      font-size: 1.3rem;
+      font-size: 1.25rem;
       font-weight: 800;
       border: 2px solid #cbd5e1;
       display: flex;
@@ -210,7 +258,7 @@
     .gameover-box {
       display: none;
       text-align: center;
-      margin-top: 12px;
+      margin-top: 8px;
     }
   </style>
 </head>
@@ -244,15 +292,21 @@
 
     <!-- ゲーム画面 -->
     <div id="gameBoard" class="game-board">
-      <!-- 相手ステータス -->
-      <div class="status-bar">
-        <div>
-          <strong id="oppName">相手</strong>
-          <span class="badge" id="oppCycle">1周目</span>
+      <!-- 相手ステータス & 使用済み履歴 -->
+      <div class="status-box">
+        <div class="status-top">
+          <div>
+            <strong id="oppName">相手</strong>
+            <span class="badge" id="oppCycle">1周目</span>
+          </div>
+          <div>
+            手札: <strong id="oppHandCount">13</strong>枚 /
+            保留: <span class="highlight-reserve" id="oppReserveCount">0</span>枚
+          </div>
         </div>
-        <div>
-          手札: <strong id="oppHandCount">13</strong>枚 /
-          保留: <span class="highlight-reserve" id="oppReserveCount">0</span>枚
+        <div class="used-row" id="oppUsedRow">
+          <span class="used-label">相手の使用済み:</span>
+          <span style="font-size:0.78rem; color:#64748b;">なし</span>
         </div>
       </div>
 
@@ -277,13 +331,17 @@
         </div>
       </div>
 
-      <!-- 自分ステータス＆手札 -->
+      <!-- 自分ステータス＆手札＆使用済み履歴 -->
       <div class="hand-area">
         <div class="hand-title">
           <span><strong id="myName">あなた</strong> (<span id="myCycle">1周目</span>)</span>
           <span>手札: <strong id="myHandCount">13</strong>枚 / 保留: <span class="highlight-reserve" id="myReserveCount">0</span>枚</span>
         </div>
         <div id="handGrid" class="hand-grid"></div>
+        <div class="used-row" id="myUsedRow">
+          <span class="used-label">自分の使用済み:</span>
+          <span style="font-size:0.78rem; color:#64748b;">なし</span>
+        </div>
       </div>
     </div>
   </div>
@@ -318,6 +376,22 @@
       location.reload();
     });
 
+    function renderUsedCards(containerId, labelText, usedArray) {
+      const row = document.getElementById(containerId);
+      row.innerHTML = `<span class="used-label">${labelText}</span>`;
+      if (!usedArray || usedArray.length === 0) {
+        row.innerHTML += `<span style="font-size:0.78rem; color:#64748b;">なし</span>`;
+        return;
+      }
+      usedArray.forEach(val => {
+        const span = document.createElement('span');
+        span.className = 'mini-card';
+        span.dataset.val = val;
+        span.textContent = val;
+        row.appendChild(span);
+      });
+    }
+
     socket.on('gameState', (state) => {
       document.getElementById('lobby').style.display = 'none';
       document.getElementById('gameBoard').style.display = 'flex';
@@ -326,6 +400,7 @@
         document.getElementById('banner').textContent = `合言葉「${state.roomId}」で対戦相手を待っています...`;
         document.getElementById('oppName').textContent = '待機中...';
         renderHand(state.myHand, true);
+        renderUsedCards('myUsedRow', '自分の使用済み:', state.myUsed);
         return;
       }
 
@@ -336,11 +411,13 @@
       document.getElementById('oppCycle').textContent = `${opp.cycle}周目`;
       document.getElementById('oppHandCount').textContent = opp.handCount;
       document.getElementById('oppReserveCount').textContent = opp.reserveCount;
+      renderUsedCards('oppUsedRow', '相手の使用済み:', opp.used);
 
       document.getElementById('myName').textContent = me.name;
       document.getElementById('myCycle').textContent = `${me.cycle}周目`;
       document.getElementById('myHandCount').textContent = me.hand.length;
       document.getElementById('myReserveCount').textContent = me.reserveCount;
+      renderUsedCards('myUsedRow', '自分の使用済み:', me.used);
 
       const mySlot = document.getElementById('mySlot');
       const oppSlot = document.getElementById('oppSlot');
