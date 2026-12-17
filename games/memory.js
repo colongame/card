@@ -7,7 +7,6 @@ function shuffle(array) {
   return arr;
 }
 
-// 共通の配置（同じ配置）を作る：各プレイヤーは自分の状態を個別管理する
 function createSharedValues(pairCount) {
   const vals = [];
   for (let val = 1; val <= pairCount; val++) {
@@ -26,7 +25,7 @@ function createPlayerBoardFromValues(values) {
 
 function createMemRoom(roomId, isBot, settings) {
   const pairCount = Math.min(Math.max(parseInt(settings?.pairCount) || 8, 4), 18);
-  const flipDelay = Math.min(Math.max(parseInt(settings?.flipDelay) || 900, 400), 2500);
+  const flipDelay = Math.min(Math.max(parseInt(settings?.flipDelay) || 800, 300), 2500);
   const botLevel = settings?.botLevel || 'normal';
   const sharedValues = createSharedValues(pairCount);
 
@@ -41,10 +40,6 @@ function createMemRoom(roomId, isBot, settings) {
   };
 }
 
-// お互いの盤面は同じ配置：
-// - 'flipped'（引いてハズレの間など表になっている間）はお互いに数字が見える
-// - 'matched'（取れたら）は数字を隠す（value: null）
-// - 'hidden'（未めくり）も数字を隠す（value: null）
 function sanitizeMemState(room, playerIndex) {
   const me = room.players[playerIndex];
   const opp = room.players[1 - playerIndex];
@@ -95,6 +90,15 @@ function sanitizeMemState(room, playerIndex) {
 module.exports = function(io) {
   const memRooms = new Map();
 
+  // プレイヤー単体への即時送信（自分の操作ラグを最小化）
+  function sendToPlayer(room, playerIndex) {
+    const p = room.players[playerIndex];
+    if (p && !p.isBot && p.socketId) {
+      io.to(p.socketId).emit('memState', sanitizeMemState(room, playerIndex));
+    }
+  }
+
+  // 両プレイヤーへ最新状態を送信
   function broadcastMemState(room) {
     room.players.forEach((p, idx) => {
       if (!p.isBot && p.socketId) {
@@ -108,6 +112,9 @@ module.exports = function(io) {
     const player = room.players[playerIndex];
     if (!player || player.locked) return;
 
+    // すでに2枚めくり終わって判定待ち・ハズレ硬直中のプレイヤーは追加めくり不可
+    if (player.flippedIndices.length >= 2) return;
+
     const card = player.board[cardIndex];
     if (!card || card.state !== 'hidden') return;
 
@@ -119,7 +126,9 @@ module.exports = function(io) {
     }
 
     if (player.flippedIndices.length === 1) {
-      broadcastMemState(room);
+      // 1枚目はまず自分に即返し、その直後に相手画面へも反映
+      sendToPlayer(room, playerIndex);
+      sendToPlayer(room, 1 - playerIndex);
       return;
     }
 
@@ -129,7 +138,7 @@ module.exports = function(io) {
       const c2 = player.board[idx2];
 
       if (c1.value === c2.value) {
-        // 取れたら 'matched' にして数字を隠す
+        // 揃ったら即座に 'matched'（数字隠し）へ遷移
         c1.state = 'matched';
         c2.state = 'matched';
         player.flippedIndices = [];
@@ -146,18 +155,25 @@ module.exports = function(io) {
         }
         broadcastMemState(room);
       } else {
-        // ハズレの間はお互いに見えたまま硬直し、flipDelay 後に裏戻し
+        // ハズレ：このプレイヤー単体のタイマーのみで flipDelay 後に裏戻し
+        // （相手プレイヤーのタイマーや操作は一切止めない）
+        if (player.flipTimer) {
+          clearTimeout(player.flipTimer);
+          player.flipTimer = null;
+        }
         player.locked = true;
         broadcastMemState(room);
 
-        setTimeout(() => {
+        const delay = room.settings.flipDelay;
+        player.flipTimer = setTimeout(() => {
+          player.flipTimer = null;
           if (!memRooms.has(room.id)) return;
           if (c1.state === 'flipped') c1.state = 'hidden';
           if (c2.state === 'flipped') c2.state = 'hidden';
           player.flippedIndices = [];
           player.locked = false;
           broadcastMemState(room);
-        }, room.settings.flipDelay);
+        }, delay);
       }
     }
   }
@@ -166,7 +182,7 @@ module.exports = function(io) {
     if (room.botTimer) clearInterval(room.botTimer);
     const bot = room.players[1];
     const level = room.settings.botLevel;
-    const intervalMs = level === 'hard' ? 650 : level === 'normal' ? 950 : 1300;
+    const intervalMs = level === 'hard' ? 600 : level === 'normal' ? 900 : 1250;
     const memoryAccuracy = level === 'hard' ? 0.92 : level === 'normal' ? 0.65 : 0.35;
 
     room.botTimer = setInterval(() => {
@@ -174,7 +190,7 @@ module.exports = function(io) {
         clearInterval(room.botTimer);
         return;
       }
-      if (bot.locked) return;
+      if (bot.locked || bot.flippedIndices.length >= 2) return;
 
       const hiddenIndices = [];
       bot.board.forEach((c, i) => {
@@ -228,6 +244,19 @@ module.exports = function(io) {
     }, intervalMs);
   }
 
+  function clearRoomTimers(room) {
+    if (room.botTimer) {
+      clearInterval(room.botTimer);
+      room.botTimer = null;
+    }
+    room.players.forEach(p => {
+      if (p.flipTimer) {
+        clearTimeout(p.flipTimer);
+        p.flipTimer = null;
+      }
+    });
+  }
+
   io.on('connection', (socket) => {
     socket.on('joinMemory', ({ mode, roomId, playerName, settings }) => {
       const cleanName = (playerName || 'プレイヤー').slice(0, 12);
@@ -243,7 +272,8 @@ module.exports = function(io) {
           board: createPlayerBoardFromValues(room.sharedValues),
           flippedIndices: [],
           matchedPairs: 0,
-          locked: false
+          locked: false,
+          flipTimer: null
         });
         room.players.push({
           socketId: null,
@@ -253,6 +283,7 @@ module.exports = function(io) {
           flippedIndices: [],
           matchedPairs: 0,
           locked: false,
+          flipTimer: null,
           memory: new Map()
         });
 
@@ -285,7 +316,8 @@ module.exports = function(io) {
         board: createPlayerBoardFromValues(room.sharedValues),
         flippedIndices: [],
         matchedPairs: 0,
-        locked: false
+        locked: false,
+        flipTimer: null
       });
 
       socket.join(targetRoomId);
@@ -305,6 +337,7 @@ module.exports = function(io) {
       const room = memRooms.get(socket.data.memRoomId);
       if (!room || room.players.length < 2) return;
 
+      clearRoomTimers(room);
       room.winner = null;
       room.sharedValues = createSharedValues(room.settings.pairCount);
       room.players.forEach(p => {
@@ -312,6 +345,7 @@ module.exports = function(io) {
         p.flippedIndices = [];
         p.matchedPairs = 0;
         p.locked = false;
+        p.flipTimer = null;
         if (p.isBot) p.memory = new Map();
       });
 
@@ -323,7 +357,7 @@ module.exports = function(io) {
       if (socket.data.memRoomId) {
         const mRoom = memRooms.get(socket.data.memRoomId);
         if (mRoom) {
-          if (mRoom.botTimer) clearInterval(mRoom.botTimer);
+          clearRoomTimers(mRoom);
           if (!mRoom.isBot) socket.to(mRoom.id).emit('memOpponentLeft', '相手が切断しました。');
           memRooms.delete(mRoom.id);
         }

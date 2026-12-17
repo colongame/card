@@ -37,7 +37,6 @@
     }
     .container { width: 100%; max-width: 680px; }
 
-    /* ロビー画面 */
     .lobby {
       background: rgba(30, 41, 59, 0.9);
       border: 1px solid #334155;
@@ -76,16 +75,14 @@
       font-size: 1rem;
       font-weight: bold;
       cursor: pointer;
-      transition: transform 0.1s, opacity 0.2s;
     }
-    button:active { transform: scale(0.98); }
+    button:active { opacity: 0.85; }
     .btn-bot { background: #10b981; color: #fff; }
     .btn-pvp { background: #3b82f6; color: #fff; }
     .pvp-box { display: flex; gap: 8px; }
     .pvp-box input { margin-bottom: 0; flex: 1; }
     .pvp-box button { width: 140px; }
 
-    /* ゲーム画面 */
     .game-board { display: none; flex-direction: column; gap: 12px; }
     .status-box {
       background: #1e293b;
@@ -109,7 +106,6 @@
     }
     .highlight-reserve { color: #fbbf24; font-weight: bold; }
 
-    /* 使用済みカード履歴バー */
     .used-row {
       display: flex;
       align-items: center;
@@ -150,7 +146,6 @@
       color: #ddd6fe;
     }
 
-    /* バトルフィールド */
     .arena {
       background: rgba(15, 23, 42, 0.8);
       border: 2px solid #334155;
@@ -179,7 +174,6 @@
       font-size: 2rem;
       font-weight: bold;
       background: #1e293b;
-      transition: all 0.3s;
     }
     .slot.facedown {
       background: linear-gradient(135deg, #2563eb, #1d4ed8);
@@ -190,7 +184,6 @@
       background: #f8fafc;
       color: #0f172a;
       border: 3px solid #fbbf24;
-      transform: scale(1.05);
     }
     .slot.special-1 { color: #ef4444; }
     .slot.special-13 { color: #7c3aed; }
@@ -205,7 +198,6 @@
     .lose-text { color: #f87171; }
     .draw-text { color: #fbbf24; }
 
-    /* 手札エリア */
     .hand-area {
       background: #1e293b;
       padding: 14px 16px;
@@ -240,17 +232,13 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: transform 0.15s, box-shadow 0.15s;
     }
     .card-btn:hover:not(:disabled) {
-      transform: translateY(-6px);
-      box-shadow: 0 6px 14px rgba(56, 189, 248, 0.4);
       border-color: #38bdf8;
     }
     .card-btn:disabled {
       opacity: 0.4;
       cursor: not-allowed;
-      transform: none;
     }
     .card-btn[data-val="1"] { color: #dc2626; border-color: #fca5a5; }
     .card-btn[data-val="13"] { color: #7c3aed; border-color: #c4b5fd; }
@@ -269,7 +257,6 @@
   </div>
 
   <div class="container">
-    <!-- ロビー -->
     <div id="lobby" class="lobby">
       <h1>1〜13 カードバトル</h1>
       <div class="rules">
@@ -290,9 +277,7 @@
       <p id="lobbyMsg" style="color:#f87171; margin-top:12px; font-size:0.9rem;"></p>
     </div>
 
-    <!-- ゲーム画面 -->
     <div id="gameBoard" class="game-board">
-      <!-- 相手ステータス & 使用済み履歴 -->
       <div class="status-box">
         <div class="status-top">
           <div>
@@ -310,7 +295,6 @@
         </div>
       </div>
 
-      <!-- バトル場 -->
       <div class="arena">
         <div style="font-size:0.85rem; color:#94a3b8;" id="turnIndicator">ターン 1</div>
         <div class="cards-clash">
@@ -331,7 +315,6 @@
         </div>
       </div>
 
-      <!-- 自分ステータス＆手札＆使用済み履歴 -->
       <div class="hand-area">
         <div class="hand-title">
           <span><strong id="myName">あなた</strong> (<span id="myCycle">1周目</span>)</span>
