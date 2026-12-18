@@ -1,4 +1,4 @@
-const GAS_SCORE_URL = 'https://script.google.com/macros/s/AKfycbxtpzAfiqNbruxjhoHes2_TZSEdgyVXI9FAf9E7S4n-CWclk42F7ALLnh4e1o4D8xoZvA/exec';
+const GAS_SCORE_URL = 'https://script.google.com/macros/s/AKfycbzOW4o28khST882CrUb01kpzf60hw2LeSy-CJIAT9PV4Tm5_PTNycs2_rirAcUzFoK5/exec';
 const LOCAL_KEY = 'memory_game_scores_v1';
 
 function saveLocalScore(name, score, level, grid) {
