@@ -23,7 +23,14 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
       margin-bottom: 12px;
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .nav-link {
       background: #334155;
@@ -253,7 +260,10 @@
 <body>
   <div class="top-nav">
     <span style="font-size:0.85rem; color:#94a3b8;">1-13 CARD BATTLE</span>
-    <a href="/memory.html" class="nav-link">🃏 二画面・神経衰弱へ移動 →</a>
+    <div class="nav-links">
+      <a href="/code_artifact.html" class="nav-link">🧩 コード成果物へ移動 →</a>
+      <a href="/memory.html" class="nav-link">🃏 二画面・神経衰弱へ移動 →</a>
+    </div>
   </div>
 
   <div class="container">
