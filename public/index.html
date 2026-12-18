@@ -3,495 +3,272 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>1〜13 カードバトル</title>
-  <script src="/socket.io/socket.io.js"></script>
+  <title>瞬間記憶＆対応速度ゲーム（ランキング連携）</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
     body {
-      background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
       color: #f8fafc;
       min-height: 100vh;
+      padding: 20px;
       display: flex;
-      flex-direction: column;
-      align-items: center;
       justify-content: center;
-      padding: 16px;
     }
-    .top-nav {
-      width: 100%;
-      max-width: 680px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .nav-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .nav-link {
-      background: #334155;
-      color: #38bdf8;
-      text-decoration: none;
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      font-weight: bold;
-      border: 1px solid #475569;
-    }
-    .container { width: 100%; max-width: 680px; }
-
-    .lobby {
-      background: rgba(30, 41, 59, 0.9);
+    .app { width: 100%; max-width: 920px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 780px) { .app { grid-template-columns: 1fr; } }
+    .panel {
+      background: rgba(30, 41, 59, 0.92);
       border: 1px solid #334155;
       border-radius: 16px;
-      padding: 28px;
-      text-align: center;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      padding: 20px;
     }
-    h1 { font-size: 1.8rem; margin-bottom: 8px; color: #38bdf8; }
-    .rules {
-      background: #0f172a;
-      border-radius: 10px;
-      padding: 14px;
-      margin: 16px 0 24px;
-      font-size: 0.9rem;
-      line-height: 1.6;
-      text-align: left;
-      color: #cbd5e1;
+    h1 { font-size: 1.35rem; color: #38bdf8; margin-bottom: 12px; }
+    h2 { font-size: 1.1rem; color: #fbbf24; margin-bottom: 10px; }
+    .controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    label { display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.9rem;
     }
-    .rules strong { color: #fbbf24; }
-    input {
-      width: 100%;
-      padding: 12px;
-      margin-bottom: 12px;
-      border-radius: 8px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: #fff;
-      font-size: 1rem;
+    .hud { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: 0.92rem; }
+    .hud div { background: #0f172a; padding: 8px 12px; border-radius: 8px; flex: 1; text-align: center; }
+    .grid { display: grid; gap: 8px; margin-bottom: 14px; }
+    .cell {
+      aspect-ratio: 1 / 1; border-radius: 10px; border: 2px solid #475569;
+      background: #0f172a; color: #f8fafc; font-size: 1.3rem; font-weight: 800;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
     }
-    .btn-group { display: flex; flex-direction: column; gap: 12px; }
+    .cell.preview { background: #2563eb; border-color: #93c5fd; color: #fff; }
+    .cell.done { background: #14532d; border-color: #4ade80; color: #bbf7d0; }
+    .cell.miss { background: #7f1d1d; border-color: #f87171; }
+    .btn-row { display: flex; gap: 8px; }
     button {
-      padding: 14px;
-      border: none;
-      border-radius: 10px;
-      font-size: 1rem;
-      font-weight: bold;
-      cursor: pointer;
+      padding: 10px 14px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer;
     }
-    button:active { opacity: 0.85; }
-    .btn-bot { background: #10b981; color: #fff; }
-    .btn-pvp { background: #3b82f6; color: #fff; }
-    .pvp-box { display: flex; gap: 8px; }
-    .pvp-box input { margin-bottom: 0; flex: 1; }
-    .pvp-box button { width: 140px; }
-
-    .game-board { display: none; flex-direction: column; gap: 12px; }
-    .status-box {
-      background: #1e293b;
-      padding: 12px 16px;
-      border-radius: 12px;
-      border: 1px solid #334155;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .status-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .badge {
-      background: #334155;
-      padding: 3px 10px;
-      border-radius: 20px;
-      font-size: 0.82rem;
-    }
-    .highlight-reserve { color: #fbbf24; font-weight: bold; }
-
-    .used-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      background: #0f172a;
-      padding: 6px 10px;
-      border-radius: 8px;
-      min-height: 36px;
-    }
-    .used-label {
-      font-size: 0.78rem;
-      color: #94a3b8;
-      margin-right: 4px;
-    }
-    .mini-card {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 24px;
-      height: 28px;
-      padding: 0 5px;
-      border-radius: 4px;
-      background: #334155;
-      color: #e2e8f0;
-      font-size: 0.82rem;
-      font-weight: bold;
-      border: 1px solid #475569;
-    }
-    .mini-card[data-val="1"] {
-      background: rgba(220, 38, 38, 0.25);
-      border-color: #ef4444;
-      color: #fca5a5;
-    }
-    .mini-card[data-val="13"] {
-      background: rgba(124, 58, 237, 0.25);
-      border-color: #8b5cf6;
-      color: #ddd6fe;
-    }
-
-    .arena {
-      background: rgba(15, 23, 42, 0.8);
-      border: 2px solid #334155;
-      border-radius: 16px;
-      padding: 20px 16px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 14px;
-      min-height: 220px;
-      justify-content: center;
-    }
-    .cards-clash {
-      display: flex;
-      align-items: center;
-      gap: 28px;
-    }
-    .slot {
-      width: 86px;
-      height: 120px;
-      border-radius: 12px;
-      border: 2px dashed #475569;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 2rem;
-      font-weight: bold;
-      background: #1e293b;
-    }
-    .slot.facedown {
-      background: linear-gradient(135deg, #2563eb, #1d4ed8);
-      border: 2px solid #93c5fd;
-      color: #fff;
-    }
-    .slot.revealed {
-      background: #f8fafc;
-      color: #0f172a;
-      border: 3px solid #fbbf24;
-    }
-    .slot.special-1 { color: #ef4444; }
-    .slot.special-13 { color: #7c3aed; }
-    .vs-text { font-size: 1.4rem; font-weight: 900; color: #94a3b8; }
-    .banner {
-      font-size: 1.15rem;
-      font-weight: bold;
-      min-height: 28px;
-      text-align: center;
-    }
-    .win-text { color: #4ade80; }
-    .lose-text { color: #f87171; }
-    .draw-text { color: #fbbf24; }
-
-    .hand-area {
-      background: #1e293b;
-      padding: 14px 16px;
-      border-radius: 14px;
-      border: 1px solid #334155;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .hand-title {
-      font-size: 0.9rem;
-      color: #94a3b8;
-      display: flex;
-      justify-content: space-between;
-    }
-    .hand-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: center;
-    }
-    .card-btn {
-      width: 52px;
-      height: 74px;
-      border-radius: 8px;
-      background: #f8fafc;
-      color: #0f172a;
-      font-size: 1.25rem;
-      font-weight: 800;
-      border: 2px solid #cbd5e1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-    .card-btn:hover:not(:disabled) {
-      border-color: #38bdf8;
-    }
-    .card-btn:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-    .card-btn[data-val="1"] { color: #dc2626; border-color: #fca5a5; }
-    .card-btn[data-val="13"] { color: #7c3aed; border-color: #c4b5fd; }
-
-    .gameover-box {
-      display: none;
-      text-align: center;
-      margin-top: 8px;
-    }
+    .btn-start { background: #10b981; color: #fff; flex: 1; }
+    .btn-sub { background: #334155; color: #e2e8f0; }
+    .msg { min-height: 24px; margin-bottom: 10px; font-size: 0.92rem; color: #cbd5e1; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 7px 6px; border-bottom: 1px solid #334155; text-align: left; }
+    th { color: #94a3b8; font-weight: 600; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
-  <div class="top-nav">
-    <span style="font-size:0.85rem; color:#94a3b8;">1-13 CARD BATTLE</span>
-    <div class="nav-links">
-      <a href="/code_artifact.html" class="nav-link">🧩 コード成果物へ移動 →</a>
-      <a href="/memory.html" class="nav-link">🃏 二画面・神経衰弱へ移動 →</a>
+  <div class="app">
+    <div class="panel">
+      <h1>瞬間記憶＆対応速度</h1>
+      <div class="controls">
+        <div>
+          <label>名前</label>
+          <input id="playerName" type="text" placeholder="ゲスト" maxlength="20" />
+        </div>
+        <div>
+          <label>マス数</label>
+          <select id="gridSize">
+            <option value="3">3×3 (9マス)</option>
+            <option value="4" selected>4×4 (16マス)</option>
+            <option value="5">5×5 (25マス)</option>
+          </select>
+        </div>
+        <div>
+          <label>数字の数</label>
+          <select id="numCount">
+            <option value="3">3個</option>
+            <option value="4">4個</option>
+            <option value="5" selected>5個</option>
+            <option value="6">6個</option>
+            <option value="7">7個</option>
+            <option value="8">8個</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="hud">
+        <div>Lv: <strong id="levelEl">1</strong></div>
+        <div>スコア: <strong id="scoreEl">0</strong></div>
+        <div>残機: <strong id="livesEl">3</strong></div>
+      </div>
+
+      <div class="msg" id="msgEl">「スタート」で順番に表示される数字を覚えてクリック！</div>
+      <div class="grid" id="gridEl"></div>
+      <div class="btn-row">
+        <button class="btn-start" id="startBtn" onclick="startGame()">スタート</button>
+        <button class="btn-sub" onclick="refreshRanking()">ランキング更新</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>名前別ランキング（共有）</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>名前</th>
+            <th class="num">ベスト</th>
+            <th class="num">Lv</th>
+            <th>条件</th>
+          </tr>
+        </thead>
+        <tbody id="rankingBody">
+          <tr><td colspan="5" style="color:#94a3b8;">読み込み中...</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 
-  <div class="container">
-    <div id="lobby" class="lobby">
-      <h1>1〜13 カードバトル</h1>
-      <div class="rules">
-        ・お互い <strong>1〜13</strong> の手札でスタート。<br>
-        ・1枚ずつ出し、数字が大きい方が勝ち（<strong>1だけは13に勝てる</strong>）。<br>
-        ・勝つと<strong>2枚とも自分の保留</strong>へ。引き分けなら1枚ずつ自分の保留へ。<br>
-        ・手札が尽きたら<strong>保留をシャッフルして次の周</strong>へ！<br>
-        ・先にカードが0枚になった方の負け。
-      </div>
-      <input type="text" id="playerName" placeholder="あなたの名前（省略可）" maxlength="12" />
-      <div class="btn-group">
-        <button class="btn-bot" onclick="startGame('bot')">🤖 練習ボットと対戦する</button>
-        <div class="pvp-box">
-          <input type="text" id="roomId" placeholder="合言葉（例: 1234）" maxlength="20" />
-          <button class="btn-pvp" onclick="startGame('pvp')">2人対戦へ</button>
-        </div>
-      </div>
-      <p id="lobbyMsg" style="color:#f87171; margin-top:12px; font-size:0.9rem;"></p>
-    </div>
-
-    <div id="gameBoard" class="game-board">
-      <div class="status-box">
-        <div class="status-top">
-          <div>
-            <strong id="oppName">相手</strong>
-            <span class="badge" id="oppCycle">1周目</span>
-          </div>
-          <div>
-            手札: <strong id="oppHandCount">13</strong>枚 /
-            保留: <span class="highlight-reserve" id="oppReserveCount">0</span>枚
-          </div>
-        </div>
-        <div class="used-row" id="oppUsedRow">
-          <span class="used-label">相手の使用済み:</span>
-          <span style="font-size:0.78rem; color:#64748b;">なし</span>
-        </div>
-      </div>
-
-      <div class="arena">
-        <div style="font-size:0.85rem; color:#94a3b8;" id="turnIndicator">ターン 1</div>
-        <div class="cards-clash">
-          <div style="text-align:center;">
-            <div id="oppSlot" class="slot">?</div>
-            <div style="font-size:0.8rem; margin-top:6px; color:#94a3b8;">相手</div>
-          </div>
-          <div class="vs-text">VS</div>
-          <div style="text-align:center;">
-            <div id="mySlot" class="slot">?</div>
-            <div style="font-size:0.8rem; margin-top:6px; color:#94a3b8;">あなた</div>
-          </div>
-        </div>
-        <div id="banner" class="banner">手札からカードを選んでください</div>
-        <div id="gameoverBox" class="gameover-box">
-          <button class="btn-bot" onclick="requestRematch()">もう一度対戦する</button>
-          <button style="background:#475569; color:#fff; margin-left:8px;" onclick="location.reload()">ロビーへ戻る</button>
-        </div>
-      </div>
-
-      <div class="hand-area">
-        <div class="hand-title">
-          <span><strong id="myName">あなた</strong> (<span id="myCycle">1周目</span>)</span>
-          <span>手札: <strong id="myHandCount">13</strong>枚 / 保留: <span class="highlight-reserve" id="myReserveCount">0</span>枚</span>
-        </div>
-        <div id="handGrid" class="hand-grid"></div>
-        <div class="used-row" id="myUsedRow">
-          <span class="used-label">自分の使用済み:</span>
-          <span style="font-size:0.78rem; color:#64748b;">なし</span>
-        </div>
-      </div>
-    </div>
-  </div>
-
+  <script src="./scoreClient.js"></script>
   <script>
-    const socket = io();
+    let level = 1, score = 0, lives = 3;
+    let phase = 'idle'; // idle | preview | input | gameover
+    let answerMap = new Map();
+    let nextExpected = 1;
+    let totalNumbers = 5;
+    let timers = [];
 
-    function startGame(mode) {
-      const playerName = document.getElementById('playerName').value.trim();
-      const roomId = document.getElementById('roomId').value.trim();
-      if (mode === 'pvp' && !roomId) {
-        document.getElementById('lobbyMsg').textContent = '合言葉を入力してください。';
+    function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+    function renderRanking(rows) {
+      const tbody = document.getElementById('rankingBody');
+      if (!rows || rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:#94a3b8;">データなし</td></tr>';
         return;
       }
-      socket.emit('joinGame', { mode, roomId, playerName });
+      tbody.innerHTML = rows.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escapeHtml(r.name)}</td>
+          <td class="num">${r.bestScore}</td>
+          <td class="num">${r.bestLevel}</td>
+          <td>${escapeHtml(r.grid || '-')}</td>
+        </tr>
+      `).join('');
     }
 
-    function playCard(val) {
-      socket.emit('playCard', val);
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
 
-    function requestRematch() {
-      socket.emit('rematch');
+    async function refreshRanking() {
+      const rows = await fetchSharedRanking(20);
+      renderRanking(rows);
     }
 
-    socket.on('errorMsg', (msg) => {
-      document.getElementById('lobbyMsg').textContent = msg;
-    });
-
-    socket.on('opponentLeft', (msg) => {
-      alert(msg);
-      location.reload();
-    });
-
-    function renderUsedCards(containerId, labelText, usedArray) {
-      const row = document.getElementById(containerId);
-      row.innerHTML = `<span class="used-label">${labelText}</span>`;
-      if (!usedArray || usedArray.length === 0) {
-        row.innerHTML += `<span style="font-size:0.78rem; color:#64748b;">なし</span>`;
-        return;
-      }
-      usedArray.forEach(val => {
-        const span = document.createElement('span');
-        span.className = 'mini-card';
-        span.dataset.val = val;
-        span.textContent = val;
-        row.appendChild(span);
-      });
-    }
-
-    socket.on('gameState', (state) => {
-      document.getElementById('lobby').style.display = 'none';
-      document.getElementById('gameBoard').style.display = 'flex';
-
-      if (state.status === 'waiting') {
-        document.getElementById('banner').textContent = `合言葉「${state.roomId}」で対戦相手を待っています...`;
-        document.getElementById('oppName').textContent = '待機中...';
-        renderHand(state.myHand, true);
-        renderUsedCards('myUsedRow', '自分の使用済み:', state.myUsed);
-        return;
-      }
-
-      const { me, opp, resolving, lastResult, winner, turn } = state;
-
-      document.getElementById('turnIndicator').textContent = `ターン ${turn}`;
-      document.getElementById('oppName').textContent = opp.name;
-      document.getElementById('oppCycle').textContent = `${opp.cycle}周目`;
-      document.getElementById('oppHandCount').textContent = opp.handCount;
-      document.getElementById('oppReserveCount').textContent = opp.reserveCount;
-      renderUsedCards('oppUsedRow', '相手の使用済み:', opp.used);
-
-      document.getElementById('myName').textContent = me.name;
-      document.getElementById('myCycle').textContent = `${me.cycle}周目`;
-      document.getElementById('myHandCount').textContent = me.hand.length;
-      document.getElementById('myReserveCount').textContent = me.reserveCount;
-      renderUsedCards('myUsedRow', '自分の使用済み:', me.used);
-
-      const mySlot = document.getElementById('mySlot');
-      const oppSlot = document.getElementById('oppSlot');
-      const banner = document.getElementById('banner');
-      const gameoverBox = document.getElementById('gameoverBox');
-
-      mySlot.className = 'slot';
-      if (me.selectedCard !== null) {
-        mySlot.textContent = me.selectedCard;
-        mySlot.classList.add('revealed');
-        if (me.selectedCard === 1) mySlot.classList.add('special-1');
-        if (me.selectedCard === 13) mySlot.classList.add('special-13');
-      } else {
-        mySlot.textContent = '?';
-      }
-
-      oppSlot.className = 'slot';
-      if (opp.revealedCard !== null) {
-        oppSlot.textContent = opp.revealedCard;
-        oppSlot.classList.add('revealed');
-        if (opp.revealedCard === 1) oppSlot.classList.add('special-1');
-        if (opp.revealedCard === 13) oppSlot.classList.add('special-13');
-      } else if (opp.hasSelected) {
-        oppSlot.textContent = '済';
-        oppSlot.classList.add('facedown');
-      } else {
-        oppSlot.textContent = '?';
-      }
-
-      banner.className = 'banner';
-      gameoverBox.style.display = 'none';
-
-      if (winner !== null) {
-        gameoverBox.style.display = 'block';
-        if (winner === 'me') {
-          banner.textContent = '🎉 あなたの勝利！相手のカードをすべて奪いました！';
-          banner.classList.add('win-text');
-        } else if (winner === 'opp') {
-          banner.textContent = '💀 あなたの敗北... カードがなくなりました';
-          banner.classList.add('lose-text');
-        } else {
-          banner.textContent = '引き分け！';
-          banner.classList.add('draw-text');
-        }
-      } else if (resolving && lastResult) {
-        if (lastResult.outcome === 'WIN') {
-          banner.textContent = lastResult.isGiantKilling
-            ? '🔥 ジャイアントキリング！ 1が13を撃破！ (2枚獲得)'
-            : '✨ 勝ち！ 2枚を保留に獲得！';
-          banner.classList.add('win-text');
-        } else if (lastResult.outcome === 'LOSE') {
-          banner.textContent = lastResult.isGiantKilling
-            ? '😱 13が1に討ち取られた！'
-            : '💦 負け... カードを奪われた';
-          banner.classList.add('lose-text');
-        } else {
-          banner.textContent = '🤝 引き分け！ お互い自分の保留へ';
-          banner.classList.add('draw-text');
-        }
-      } else if (me.hasSelected) {
-        banner.textContent = '相手の選択を待っています...';
-      } else {
-        banner.textContent = '手札から出すカードを選んでください';
-      }
-
-      renderHand(me.hand, me.hasSelected || resolving || winner !== null);
-    });
-
-    function renderHand(hand, disabled) {
-      const grid = document.getElementById('handGrid');
-      grid.innerHTML = '';
-      hand.forEach(val => {
+    function buildGrid() {
+      const size = Number(document.getElementById('gridSize').value);
+      const gridEl = document.getElementById('gridEl');
+      gridEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+      gridEl.innerHTML = '';
+      for (let i = 0; i < size * size; i++) {
         const btn = document.createElement('button');
-        btn.className = 'card-btn';
-        btn.dataset.val = val;
-        btn.textContent = val;
-        btn.disabled = disabled;
-        btn.onclick = () => playCard(val);
-        grid.appendChild(btn);
-      });
+        btn.className = 'cell';
+        btn.dataset.idx = i;
+        btn.onclick = () => onCellClick(i, btn);
+        gridEl.appendChild(btn);
+      }
     }
+
+    function startGame() {
+      clearTimers();
+      level = 1; score = 0; lives = 3;
+      updateHud();
+      startLevel();
+    }
+
+    function updateHud() {
+      document.getElementById('levelEl').textContent = level;
+      document.getElementById('scoreEl').textContent = score;
+      document.getElementById('livesEl').textContent = lives;
+    }
+
+    function startLevel() {
+      buildGrid();
+      phase = 'preview';
+      nextExpected = 1;
+      answerMap.clear();
+
+      const size = Number(document.getElementById('gridSize').value);
+      const maxCells = size * size;
+      totalNumbers = Math.min(Number(document.getElementById('numCount').value) + Math.floor((level - 1) / 3), maxCells - 1);
+
+      const indices = Array.from({ length: maxCells }, (_, i) => i);
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      const chosen = indices.slice(0, totalNumbers);
+      chosen.forEach((cellIdx, i) => answerMap.set(cellIdx, i + 1));
+
+      const cells = document.querySelectorAll('.cell');
+      const stepMs = Math.max(260, 680 - (level - 1) * 45);
+      document.getElementById('msgEl').textContent = `Lv.${level} 順番を記憶中...`;
+
+      chosen.forEach((cellIdx, i) => {
+        const t1 = setTimeout(() => {
+          const el = cells[cellIdx];
+          if (!el) return;
+          el.textContent = String(i + 1);
+          el.classList.add('preview');
+        }, i * stepMs);
+
+        const t2 = setTimeout(() => {
+          const el = cells[cellIdx];
+          if (!el) return;
+          el.textContent = '';
+          el.classList.remove('preview');
+        }, i * stepMs + Math.floor(stepMs * 0.72));
+
+        timers.push(t1, t2);
+      });
+
+      const tDone = setTimeout(() => {
+        phase = 'input';
+        document.getElementById('msgEl').textContent = `1 から ${totalNumbers} まで順番にクリック！`;
+      }, totalNumbers * stepMs + 120);
+      timers.push(tDone);
+    }
+
+    async function onCellClick(idx, btn) {
+      if (phase !== 'input') return;
+      const val = answerMap.get(idx);
+      if (val === nextExpected) {
+        btn.textContent = String(val);
+        btn.classList.add('done');
+        score += 100 * level;
+        nextExpected += 1;
+        updateHud();
+
+        if (nextExpected > totalNumbers) {
+          phase = 'preview';
+          level += 1;
+          score += 250;
+          updateHud();
+          document.getElementById('msgEl').textContent = 'クリア！次のレベルへ...';
+          const t = setTimeout(startLevel, 700);
+          timers.push(t);
+        }
+      } else {
+        btn.classList.add('miss');
+        score = Math.max(0, score - 150 * level);
+        lives -= 1;
+        updateHud();
+        document.getElementById('msgEl').textContent = `ミス！- ${150 * level}点（残機 ${lives}）`;
+
+        if (lives <= 0) {
+          phase = 'gameover';
+          const name = document.getElementById('playerName').value.trim() || 'ゲスト';
+          const size = document.getElementById('gridSize').value;
+          const gridLabel = `${size}x${size}-${totalNumbers}`;
+          document.getElementById('msgEl').textContent = `ゲームオーバー！スコア送信中...`;
+          const rows = await submitSharedScore(name, score, level, gridLabel);
+          renderRanking(rows);
+          document.getElementById('msgEl').textContent = `ゲームオーバー！最終スコア: ${score}`;
+        }
+      }
+    }
+
+    buildGrid();
+    refreshRanking();
   </script>
 </body>
 </html>
