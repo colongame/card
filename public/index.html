@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>瞬間記憶＆対応速度ゲーム（ランキング連携）</title>
+  <title>瞬間＆長期記憶トレーニング（ランキング連携）</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
     body {
@@ -14,21 +14,26 @@
       display: flex;
       justify-content: center;
     }
-    .app { width: 100%; max-width: 920px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start; }
-    @media (max-width: 780px) { .app { grid-template-columns: 1fr; } }
+    .app { width: 100%; max-width: 980px; display: grid; grid-template-columns: 1.45fr 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 820px) { .app { grid-template-columns: 1fr; } }
     .panel {
-      background: rgba(30, 41, 59, 0.92);
+      background: rgba(30, 41, 59, 0.94);
       border: 1px solid #334155;
       border-radius: 16px;
       padding: 20px;
     }
     h1 { font-size: 1.35rem; color: #38bdf8; margin-bottom: 12px; }
     h2 { font-size: 1.1rem; color: #fbbf24; margin-bottom: 10px; }
-    .controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+    .controls-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     label { display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 4px; }
     input, select {
       width: 100%; padding: 8px 10px; border-radius: 8px;
       border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.9rem;
+    }
+    .mode-badge {
+      display: inline-block; font-size: 0.78rem; padding: 3px 9px; border-radius: 999px;
+      background: #0f172a; border: 1px solid #475569; color: #cbd5e1; margin-bottom: 10px;
     }
     .hud { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: 0.92rem; }
     .hud div { background: #0f172a; padding: 8px 12px; border-radius: 8px; flex: 1; text-align: center; }
@@ -37,17 +42,23 @@
       aspect-ratio: 1 / 1; border-radius: 10px; border: 2px solid #475569;
       background: #0f172a; color: #f8fafc; font-size: 1.3rem; font-weight: 800;
       cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: transform 0.08s ease;
     }
+    .cell:active { transform: scale(0.96); }
     .cell.preview { background: #2563eb; border-color: #93c5fd; color: #fff; }
     .cell.done { background: #14532d; border-color: #4ade80; color: #bbf7d0; }
     .cell.miss { background: #7f1d1d; border-color: #f87171; }
-    .btn-row { display: flex; gap: 8px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
     button {
       padding: 10px 14px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer;
     }
-    .btn-start { background: #10b981; color: #fff; flex: 1; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-start { background: #10b981; color: #fff; flex: 1; min-width: 120px; }
+    .btn-retry-mem { background: #2563eb; color: #fff; }
+    .btn-retry-lvl { background: #d97706; color: #fff; }
     .btn-sub { background: #334155; color: #e2e8f0; }
-    .msg { min-height: 24px; margin-bottom: 10px; font-size: 0.92rem; color: #cbd5e1; }
+    .msg { min-height: 26px; margin-bottom: 10px; font-size: 0.92rem; color: #cbd5e1; }
+    .note { font-size: 0.78rem; color: #94a3b8; margin-top: 10px; line-height: 1.5; }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     th, td { padding: 7px 6px; border-bottom: 1px solid #334155; text-align: left; }
     th { color: #94a3b8; font-weight: 600; }
@@ -57,12 +68,25 @@
 <body>
   <div class="app">
     <div class="panel">
-      <h1>瞬間記憶＆対応速度</h1>
+      <h1>瞬間＆長期記憶トレーニング</h1>
+      <div class="mode-badge" id="modeBadge">モード: 通常（共有ランキング対象）</div>
+
       <div class="controls">
         <div>
           <label>名前</label>
           <input id="playerName" type="text" placeholder="ゲスト" maxlength="20" />
         </div>
+        <div>
+          <label>モード</label>
+          <select id="gameMode" onchange="onModeChange()">
+            <option value="standard">通常（残機3・共有ランキング）</option>
+            <option value="longterm">長期記憶練習（記憶やり直し可）</option>
+            <option value="until_correct">正解するまで練習（ミスしても再挑戦）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="controls-3">
         <div>
           <label>マス数</label>
           <select id="gridSize">
@@ -82,19 +106,40 @@
             <option value="8">8個</option>
           </select>
         </div>
+        <div>
+          <label>記憶時間（長期記憶用）</label>
+          <select id="memorizeSec">
+            <option value="2">2秒</option>
+            <option value="3">3秒</option>
+            <option value="5" selected>5秒</option>
+            <option value="8">8秒</option>
+            <option value="12">12秒</option>
+            <option value="20">20秒</option>
+          </select>
+        </div>
       </div>
 
       <div class="hud">
         <div>Lv: <strong id="levelEl">1</strong></div>
         <div>スコア: <strong id="scoreEl">0</strong></div>
         <div>残機: <strong id="livesEl">3</strong></div>
+        <div>やり直し: <strong id="retryEl">0</strong></div>
       </div>
 
       <div class="msg" id="msgEl">「スタート」で順番に表示される数字を覚えてクリック！</div>
       <div class="grid" id="gridEl"></div>
+
       <div class="btn-row">
         <button class="btn-start" id="startBtn" onclick="startGame()">スタート</button>
+        <button class="btn-retry-mem" id="rememorizeBtn" onclick="rememorizeCurrentLevel()" disabled>記憶やり直し</button>
+        <button class="btn-retry-lvl" id="retryLevelBtn" onclick="retrySameLevel()" disabled>このLvやり直し</button>
         <button class="btn-sub" onclick="refreshRanking()">ランキング更新</button>
+      </div>
+
+      <div class="note">
+        ・<strong>長期記憶練習</strong>：全体を一斉表示して記憶し、「記憶やり直し」でいつでも再確認できます。<br />
+        ・<strong>正解するまで練習</strong>：間違えてもゲームオーバーにならず、正解するまで同じレベルを再挑戦できます。<br />
+        ・練習モードはローカル保存のみ（共有ランキングには送信しません）。
       </div>
     </div>
 
@@ -119,14 +164,54 @@
 
   <script src="./scoreClient.js"></script>
   <script>
-    let level = 1, score = 0, lives = 3;
+    let level = 1, score = 0, lives = 3, retryCount = 0;
     let phase = 'idle'; // idle | preview | input | gameover
     let answerMap = new Map();
+    let currentChosen = [];
     let nextExpected = 1;
     let totalNumbers = 5;
     let timers = [];
+    let countdownTimer = null;
 
-    function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+    function clearTimers() {
+      timers.forEach(clearTimeout);
+      timers = [];
+      if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+    }
+
+    function getMode() {
+      return document.getElementById('gameMode').value;
+    }
+
+    function isPracticeMode() {
+      return getMode() !== 'standard';
+    }
+
+    function onModeChange() {
+      const mode = getMode();
+      const badge = document.getElementById('modeBadge');
+      if (mode === 'longterm') {
+        badge.textContent = 'モード: 長期記憶練習（記憶やり直し可・共有対象外）';
+      } else if (mode === 'until_correct') {
+        badge.textContent = 'モード: 正解するまで練習（ミスしても再挑戦・共有対象外）';
+      } else {
+        badge.textContent = 'モード: 通常（残機3・共有ランキング対象）';
+      }
+      updateActionButtons();
+    }
+
+    function updateActionButtons() {
+      const mode = getMode();
+      const rememBtn = document.getElementById('rememorizeBtn');
+      const retryLvlBtn = document.getElementById('retryLevelBtn');
+
+      const hasPattern = currentChosen.length > 0 && phase !== 'idle';
+      rememBtn.disabled = !(hasPattern && (mode === 'longterm' || mode === 'until_correct'));
+      retryLvlBtn.disabled = !(hasPattern && mode === 'until_correct');
+    }
 
     function renderRanking(rows) {
       const tbody = document.getElementById('rankingBody');
@@ -170,18 +255,20 @@
 
     function startGame() {
       clearTimers();
-      level = 1; score = 0; lives = 3;
+      level = 1; score = 0; lives = 3; retryCount = 0;
       updateHud();
-      startLevel();
+      prepareLevel(true);
     }
 
     function updateHud() {
       document.getElementById('levelEl').textContent = level;
       document.getElementById('scoreEl').textContent = score;
-      document.getElementById('livesEl').textContent = lives;
+      document.getElementById('livesEl').textContent = getMode() === 'until_correct' ? '∞' : lives;
+      document.getElementById('retryEl').textContent = retryCount;
     }
 
-    function startLevel() {
+    function prepareLevel(generateNew = true) {
+      clearTimers();
       buildGrid();
       phase = 'preview';
       nextExpected = 1;
@@ -191,19 +278,60 @@
       const maxCells = size * size;
       totalNumbers = Math.min(Number(document.getElementById('numCount').value) + Math.floor((level - 1) / 3), maxCells - 1);
 
-      const indices = Array.from({ length: maxCells }, (_, i) => i);
-      for (let i = indices.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [indices[i], indices[j]] = [indices[j], indices[i]];
+      if (generateNew || currentChosen.length === 0) {
+        const indices = Array.from({ length: maxCells }, (_, i) => i);
+        for (let i = indices.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [indices[i], indices[j]] = [indices[j], indices[i]];
+        }
+        currentChosen = indices.slice(0, totalNumbers);
       }
-      const chosen = indices.slice(0, totalNumbers);
-      chosen.forEach((cellIdx, i) => answerMap.set(cellIdx, i + 1));
+      currentChosen.forEach((cellIdx, i) => answerMap.set(cellIdx, i + 1));
+      updateActionButtons();
 
+      if (getMode() === 'longterm') {
+        showLongTermPreview();
+      } else {
+        showStandardPreview();
+      }
+    }
+
+    function showLongTermPreview() {
+      const cells = document.querySelectorAll('.cell');
+      let remaining = Number(document.getElementById('memorizeSec').value) || 5;
+
+      currentChosen.forEach((cellIdx, i) => {
+        const el = cells[cellIdx];
+        if (!el) return;
+        el.textContent = String(i + 1);
+        el.classList.add('preview');
+      });
+
+      document.getElementById('msgEl').textContent = `Lv.${level} 長期記憶中... あと ${remaining} 秒`;
+
+      countdownTimer = setInterval(() => {
+        remaining -= 1;
+        if (remaining > 0) {
+          document.getElementById('msgEl').textContent = `Lv.${level} 長期記憶中... あと ${remaining} 秒`;
+        } else {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+          cells.forEach(el => {
+            el.textContent = '';
+            el.classList.remove('preview', 'done', 'miss');
+          });
+          phase = 'input';
+          document.getElementById('msgEl').textContent = `1 から ${totalNumbers} まで順番にクリック！（忘れたら「記憶やり直し」）`;
+        }
+      }, 1000);
+    }
+
+    function showStandardPreview() {
       const cells = document.querySelectorAll('.cell');
       const stepMs = Math.max(260, 680 - (level - 1) * 45);
       document.getElementById('msgEl').textContent = `Lv.${level} 順番を記憶中...`;
 
-      chosen.forEach((cellIdx, i) => {
+      currentChosen.forEach((cellIdx, i) => {
         const t1 = setTimeout(() => {
           const el = cells[cellIdx];
           if (!el) return;
@@ -228,6 +356,25 @@
       timers.push(tDone);
     }
 
+    function rememorizeCurrentLevel() {
+      if (currentChosen.length === 0) return;
+      retryCount += 1;
+      updateHud();
+      clearTimers();
+      buildGrid();
+      currentChosen.forEach((cellIdx, i) => answerMap.set(cellIdx, i + 1));
+      phase = 'preview';
+      nextExpected = 1;
+      showLongTermPreview();
+    }
+
+    function retrySameLevel() {
+      if (currentChosen.length === 0) return;
+      retryCount += 1;
+      updateHud();
+      prepareLevel(false);
+    }
+
     async function onCellClick(idx, btn) {
       if (phase !== 'input') return;
       const val = answerMap.get(idx);
@@ -242,31 +389,50 @@
           phase = 'preview';
           level += 1;
           score += 250;
+          currentChosen = [];
           updateHud();
           document.getElementById('msgEl').textContent = 'クリア！次のレベルへ...';
-          const t = setTimeout(startLevel, 700);
+          const t = setTimeout(() => prepareLevel(true), 700);
           timers.push(t);
         }
       } else {
         btn.classList.add('miss');
         score = Math.max(0, score - 150 * level);
+
+        if (getMode() === 'until_correct') {
+          retryCount += 1;
+          updateHud();
+          document.getElementById('msgEl').textContent = 'ミス！同じ配置をもう一度記憶して再挑戦します...';
+          const t = setTimeout(() => prepareLevel(false), 650);
+          timers.push(t);
+          return;
+        }
+
         lives -= 1;
         updateHud();
         document.getElementById('msgEl').textContent = `ミス！- ${150 * level}点（残機 ${lives}）`;
 
         if (lives <= 0) {
           phase = 'gameover';
+          updateActionButtons();
           const name = document.getElementById('playerName').value.trim() || 'ゲスト';
           const size = document.getElementById('gridSize').value;
           const gridLabel = `${size}x${size}-${totalNumbers}`;
-          document.getElementById('msgEl').textContent = `ゲームオーバー！スコア送信中...`;
-          const rows = await submitSharedScore(name, score, level, gridLabel);
-          renderRanking(rows);
-          document.getElementById('msgEl').textContent = `ゲームオーバー！最終スコア: ${score}`;
+
+          if (isPracticeMode()) {
+            saveLocalScore(name, score, level, gridLabel);
+            document.getElementById('msgEl').textContent = `練習終了！最終スコア: ${score}（ローカル保存のみ）`;
+          } else {
+            document.getElementById('msgEl').textContent = 'ゲームオーバー！スコア送信中...';
+            const rows = await submitSharedScore(name, score, level, gridLabel);
+            renderRanking(rows);
+            document.getElementById('msgEl').textContent = `ゲームオーバー！最終スコア: ${score}`;
+          }
         }
       }
     }
 
+    onModeChange();
     buildGrid();
     refreshRanking();
   </script>

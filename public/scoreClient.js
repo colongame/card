@@ -25,21 +25,37 @@ async function submitSharedScore(name, score, level, grid) {
   try {
     const res = await fetch(GAS_SCORE_URL, {
       method: 'POST',
+      redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ name: cleanName, score, level, grid })
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.ok) throw new Error('POST HTTP ' + res.status);
     const data = await res.json();
-    return data.ok ? data.rankings : localList;
-  } catch (err) {
-    console.warn('共有ランキング送信失敗（ローカル保存のみ反映）:', err);
+    if (data.ok && Array.isArray(data.rankings)) return data.rankings;
+    throw new Error(data.error || 'POST response invalid');
+  } catch (postErr) {
+    try {
+      const params = new URLSearchParams({
+        action: 'submit',
+        name: cleanName,
+        score: String(score),
+        level: String(level),
+        grid: String(grid || '')
+      });
+      const resGet = await fetch(`${GAS_SCORE_URL}?${params.toString()}`, { redirect: 'follow' });
+      if (!resGet.ok) throw new Error('GET HTTP ' + resGet.status);
+      const dataGet = await resGet.json();
+      if (dataGet.ok && Array.isArray(dataGet.rankings)) return dataGet.rankings;
+    } catch (getErr) {
+      console.warn('共有ランキング送信失敗（ローカル保存のみ反映）:', postErr, getErr);
+    }
     return localList;
   }
 }
 
 async function fetchSharedRanking(limit = 20) {
   try {
-    const res = await fetch(`${GAS_SCORE_URL}?limit=${limit}`);
+    const res = await fetch(`${GAS_SCORE_URL}?limit=${limit}`, { redirect: 'follow' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     return data.ok ? data.rankings : [];
